@@ -1,0 +1,56 @@
+name: GitHub Runner X
+description: 'Runs self-hosted GitHub runners inside a GitHub-hosted runner'
+author: 'Trung Hieu'
+branding:
+  icon: 'server'
+  color: 'purple'
+inputs:
+  token:
+    description: 'PAT allowed to manage self-hosted runners of the target (not GITHUB_TOKEN)'
+    required: true
+  url:
+    description: 'Target repository or organization, e.g. https://github.com/owner/repo'
+    required: false
+    default: ${{ github.server_url }}/${{ github.repository }}
+  name:
+    description: 'Runner name prefix, "-1", "-2"... is appended'
+    required: false
+    default: gha-${{ github.run_id }}-${{ github.job }}
+  labels:
+    description: 'Comma separated extra labels to bind with the runner'
+    required: false
+    default: 'github-runner-action'
+  concurrent:
+    description: 'Number of concurrent jobs (one runner per job)'
+    required: false
+    default: '1'
+  timeout:
+    description: 'Seconds before the runners stop accepting jobs. A job already running is allowed to finish'
+    required: false
+    default: '21000'
+runs:
+  using: composite
+  steps:
+    - name: Register runners
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/runner.sh" register
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        URL: ${{ inputs.url }}
+        NAME: ${{ inputs.name }}
+        LABELS: ${{ inputs.labels }}
+        CONCURRENT: ${{ inputs.concurrent }}
+        TIMEOUT: ${{ inputs.timeout }}
+    # No token here: jobs inherit this step's environment.
+    - name: Run
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/runner.sh" run
+      env:
+        TIMEOUT: ${{ inputs.timeout }}
+    - name: Unregister runners
+      if: always()
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/runner.sh" unregister
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        URL: ${{ inputs.url }}
